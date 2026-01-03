@@ -24,7 +24,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Upload gagal. File tidak valid.';
     } else {
         // Loop untuk menangani beberapa file
-        $uploadDir = 'uploads';
+        $uploadDir = '../admin/uploads';
         if (!is_dir($uploadDir)) {
             mkdir($uploadDir, 0755, true);
         }
@@ -108,12 +108,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   <hr>
 
   <h2>Export Laporan</h2>
-  <form method="get">
+  <form method="get" style="display: flex; flex-direction: column; gap: 20px;">
     <input type="text" name="q" placeholder="kata kunci">
     <input type="date" name="from">
     <input type="date" name="to">
-    <button formaction="laporan_excel.php">Excel</button>
-    <button formaction="laporan_pdf.php">PDF</button>
+    <div>
+      <button formaction="../laporan_excel.php">Excel</button>
+      <button formaction="../laporan_pdf.php">PDF</button>
+    </div>
   </form>
 </main>
 

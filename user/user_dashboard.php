@@ -2,7 +2,7 @@
 session_start();
 require_once __DIR__ . '/../auth/koneksi.php';
 
-if (!isset($_SESSION['id']) || ($_SESSION['role'] ?? '') !== 'user') {
+if (!isset($_SESSION['id']) || ($_SESSION['role']) !== 'user') {
     header('Location: ../auth/login.php');
     exit;
 }
@@ -95,7 +95,7 @@ $lainnya = mysqli_query(
                 <td>".htmlspecialchars($row['nama_file'])."</td>
                 <td>{$row['tanggal_upload']}</td>
                 <td>
-                  <a href='uploads/".rawurlencode($row['nama_file'])."' target='_blank'>Unduh</a>
+                  <a href='../admin/uploads/".rawurlencode($row['nama_file'])."' target='_blank'>Unduh</a>
                   <a href='hapus_dokumen.php?id={$row['id']}' onclick=\"return confirm('Hapus dokumen ini?')\">Hapus</a>
                 </td>
               </tr>";

@@ -41,9 +41,9 @@ while ($row = mysqli_fetch_assoc($result)) {
 
     if ($ext === 'pdf') {
         $groups['PDF'][] = $row;
-    } elseif (in_array($ext, ['xls','xlsx'])) {
+    } elseif (in_array($ext, ['xls', 'xlsx'])) {
         $groups['Excel'][] = $row;
-    } elseif (in_array($ext, ['jpg','jpeg','png'])) {
+    } elseif (in_array($ext, ['jpg', 'jpeg', 'png'])) {
         $groups['Gambar'][] = $row;
     } else {
         $groups['Lainnya'][] = $row;
@@ -51,41 +51,8 @@ while ($row = mysqli_fetch_assoc($result)) {
 }
 
 /* ================== TABLE RENDER ================== */
-function renderTable($title, $rows) {
-    if (empty($rows)) return;
-
-    echo "<h3>$title</h3>
-    <table class='table-list'>
-        <thead>
-            <tr>
-                <th>ID</th>
-                <th>Judul</th>
-                <th>Nama File</th>
-                <th>Uploader</th>
-                <th>Tanggal</th>
-                <th width='180'>Aksi</th>
-            </tr>
-        </thead>
-        <tbody>";
-
-    foreach ($rows as $r) {
-        echo "<tr>
-            <td>{$r['id']}</td>
-            <td>".htmlspecialchars($r['judul'] ?? '-')."</td>
-            <td>".htmlspecialchars($r['nama_file'])."</td>
-            <td>".htmlspecialchars($r['username'] ?? '-')."</td>
-            <td>".htmlspecialchars($r['tanggal_upload'] ?? '-')."</td>
-            <td class='aksi'>
-                <a class='btn-unduh' href='uploads/".rawurlencode($r['nama_file'])."' target='_blank'>Unduh</a>
-                <a class='btn-hapus' href='hapus_dokumen.php?id={$r['id']}'
-                   onclick=\"return confirm('Yakin hapus dokumen ini?')\">Hapus</a>
-            </td>
-        </tr>";
-    }
-
-    echo "</tbody></table><br>";
-}
 ?>
+
 <!doctype html>
 <html lang="id">
 <head>
@@ -99,12 +66,12 @@ function renderTable($title, $rows) {
 <div class="sidebar">
     <div class="sidebar-header">Admin Panel</div>
     <nav class="sidebar-nav">
-        <?php nav_link('admin_dashboard.php','Dashboard','🏠'); ?>
-        <?php nav_link('upload_dokumen_admin.php','Upload Dokumen','📁'); ?>
-        <?php nav_link('data_dokumen.php','Data Dokumen','🗂️'); ?>
-        <?php nav_link('search_dokumen_admin.php','Cari','🔎'); ?>
-        <?php nav_link('admin_profile.php','Profil','👤'); ?>
-        <?php nav_link('../auth/logout.php','Logout','🚪'); ?>
+        <?php nav_link('admin_dashboard.php', 'Dashboard', '🏠'); ?>
+        <?php nav_link('upload_dokumen_admin.php', 'Upload Dokumen', '📁'); ?>
+        <?php nav_link('data_dokumen.php', 'Data Dokumen', '🗂️'); ?>
+        <?php nav_link('search_dokumen_admin.php', 'Cari', '🔎'); ?>
+        <?php nav_link('admin_profile.php', 'Profil', '👤'); ?>
+        <?php nav_link('../auth/logout.php', 'Logout', '🚪'); ?>
     </nav>
 </div>
 
@@ -112,11 +79,56 @@ function renderTable($title, $rows) {
     <h1>Data Dokumen</h1>
 
     <?php
-        renderTable('Dokumen PDF', $groups['PDF']);
-        renderTable('Dokumen Excel', $groups['Excel']);
-        renderTable('Dokumen Gambar', $groups['Gambar']);
-        renderTable('Dokumen Lainnya', $groups['Lainnya']);
+    // Cek jika ada data yang ditampilkan
+    $isDataAvailable = false;
+
+    // Perulangan untuk menampilkan grup dokumen
+    $docGroups = ['PDF', 'Excel', 'Gambar', 'Lainnya'];
+    while ($group = array_shift($docGroups)) {
+        // Ambil dokumen untuk setiap grup
+        $rows = $groups[$group];
+        if (empty($rows)) continue;
+
+        $isDataAvailable = true; // Menandakan ada data yang ditemukan
+
+        echo "<h3>Dokumen $group</h3>";
+        echo "<table class='table-list'>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Judul</th>
+                    <th>Nama File</th>
+                    <th>Uploader</th>
+                    <th>Tanggal</th>
+                    <th width='180'>Aksi</th>
+                </tr>
+            </thead>
+            <tbody>";
+
+        // Loop untuk menampilkan setiap baris dokumen
+        foreach ($rows as $r) {
+            echo "<tr>
+                <td>{$r['id']}</td>
+                <td>" . substr($r['judul'], 0, 20) . "...</td>
+                <td>" . substr($r['nama_file'], 0, 30) . "...</td>
+                <td>" . htmlspecialchars($r['username'] ?? '-') . "</td>
+                <td>" . htmlspecialchars($r['tanggal_upload'] ?? '-') . "</td>
+                <td class='aksi'>
+                    <a class='btn-unduh' href='uploads/" . rawurlencode($r['nama_file']) . "' target='_blank'>Unduh</a>
+                    <a class='btn-hapus' href='../hapus_dokumen.php?id={$r['id']}' onclick=\"return confirm('Yakin hapus dokumen ini?')\">Hapus</a>
+                </td>
+            </tr>";
+        }
+
+        echo "</tbody></table><br>";
+    }
+
+    // Jika tidak ada data yang ditampilkan, tampilkan pesan
+    if (!$isDataAvailable) {
+        echo "<p>Tidak ada dokumen tersimpan.</p>";
+    }
     ?>
+
 </main>
 
 </body>

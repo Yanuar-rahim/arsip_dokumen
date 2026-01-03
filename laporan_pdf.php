@@ -1,64 +1,110 @@
 <?php
 
-use Dompdf\Dompdf;
-
 session_start();
-require_once __DIR__ . '/auth/koneksi.php';
+include 'auth/koneksi.php';
 
-if (!isset($_SESSION['id'])) {
-    header('Location: auth/login.php');
+// if (!isset($_SESSION['id']) || ($_SESSION['role'] ?? '') !== 'admin') {
+//     header('Location: auth/login.php');
+//     exit;
+// }
+
+// Membuat kondisi WHERE untuk query
+$where = [];
+
+// Filter berdasarkan pencarian kata kunci
+if (!empty($_GET['q'])) {
+    $q = mysqli_real_escape_string($koneksi, $_GET['q']);
+    $where[] = "(judul LIKE '%$q%' OR nama_file LIKE '%$q%')";
+}
+
+// Filter berdasarkan tanggal mulai
+if (!empty($_GET['from'])) {
+    $from = mysqli_real_escape_string($koneksi, $_GET['from']);
+    $where[] = "tanggal_upload >= '$from'";
+}
+
+// Filter berdasarkan tanggal selesai
+if (!empty($_GET['to'])) {
+    $to = mysqli_real_escape_string($koneksi, $_GET['to']);
+    $where[] = "tanggal_upload <= '$to'";
+}
+
+// Bangun query SQL dengan kondisi WHERE
+$where_sql = '';
+if (count($where) > 0) {
+    $where_sql = 'WHERE ' . implode(' AND ', $where);
+}
+
+// Query untuk mengambil data dokumen berdasarkan filter
+$query = "SELECT * FROM dokumen $where_sql ORDER BY tanggal_upload DESC";
+
+// Eksekusi query
+$res = mysqli_query($koneksi, $query);
+if (!$res || mysqli_num_rows($res) == 0) {
+    echo 'Tidak ada data yang ditemukan.';
     exit;
 }
 
-$role   = $_SESSION['role'] ?? '';
-$userId = (int) $_SESSION['id'];
+?>
 
-$where = [];
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Laporan Dokumen</title>
 
-// filter role
-if ($role !== 'admin') {
-    $where[] = "(d.user_id = $userId)";
-}
+    <style>
+        /* Styling untuk halaman sebelum dicetak */
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+        }
+        h1 {
+            text-align: center;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+        table, th, td {
+            border: 1px solid black;
+        }
+        th, td {
+            padding: 8px;
+            text-align: left;
+        }
 
-// filter pencarian
-if (!empty($_GET['q'])) {
-    $q = mysqli_real_escape_string($koneksi, $_GET['q']);
-    $where[] = "(d.judul LIKE '%$q%' OR d.nama_file LIKE '%$q%')";
-}
+        /* Styling untuk tampilan cetak */
+        @media print {
+            body {
+                margin: 0;
+                padding: 0;
+            }
+            .no-print {
+                display: none;
+            }
+            table {
+                width: 100%;
+                border-collapse: collapse;
+                font-size: 12px;
+            }
+            th, td {
+                padding: 6px;
+                text-align: left;
+            }
+        }
+    </style>
+</head>
+<body>
 
-// filter tanggal
-if (!empty($_GET['from'])) {
-    $from = mysqli_real_escape_string($koneksi, $_GET['from']);
-    $where[] = "d.tanggal_upload >= '$from'";
-}
+    <h1>Laporan Dokumen</h1>
+    
+    <button class="no-print" onclick="window.print();">Cetak Laporan</button>
+    <button class="no-print" onclick="window.history.back();">Kembali</button>
 
-if (!empty($_GET['to'])) {
-    $to = mysqli_real_escape_string($koneksi, $_GET['to']);
-    $where[] = "d.tanggal_upload <= '$to'";
-}
-
-$where_sql = $where ? 'WHERE ' . implode(' AND ', $where) : '';
-
-$query = "
-    SELECT *
-    FROM dokumen
-    " . ($where_sql ? $where_sql : '') . "
-    ORDER BY tanggal_upload DESC
-";
-
-$res = mysqli_query($koneksi, $query);
-if (!$res) {
-    $res = mysqli_query($koneksi, "SELECT * FROM dokumen ORDER BY id DESC");
-}
-
-// cek dompdf
-if (file_exists(__DIR__ . '/vendor/autoload.php')) {
-
-    require_once __DIR__ . '/vendor/autoload.php';
-
-    $html  = '<h1>Laporan Dokumen</h1>';
-    $html .= '<table border="1" cellpadding="6" cellspacing="0" width="100%">';
-    $html .= '
+    <table>
         <thead>
             <tr>
                 <th>No</th>
@@ -69,91 +115,30 @@ if (file_exists(__DIR__ . '/vendor/autoload.php')) {
             </tr>
         </thead>
         <tbody>
-    ';
-
-    $no = 1;
-    $uploaderCache = [];
-
-    if ($res) {
-        while ($row = mysqli_fetch_assoc($res)) {
-
-            // validasi ulang manual
-            if (!empty($_GET['q'])) {
-                $q = strtolower($_GET['q']);
-                if (
-                    stripos($row['judul'] ?? '', $q) === false &&
-                    stripos($row['nama_file'] ?? '', $q) === false
-                ) {
-                    continue;
-                }
-            }
-
-            if (!empty($_GET['from']) && isset($row['tanggal_upload'])) {
-                if ($row['tanggal_upload'] < $_GET['from']) {
-                    continue;
-                }
-            }
-
-            if (!empty($_GET['to']) && isset($row['tanggal_upload'])) {
-                if ($row['tanggal_upload'] > $_GET['to']) {
-                    continue;
-                }
-            }
-
-            if ($role !== 'admin') {
-                if (!isset($row['user_id']) || (int) $row['user_id'] !== $userId) {
-                    continue;
-                }
-            }
-
-            // ambil uploader
-            $uploader = '';
-            if (!empty($row['user_id'])) {
-                $uid = (int) $row['user_id'];
-
-                if (isset($uploaderCache[$uid])) {
-                    $uploader = $uploaderCache[$uid];
-                } else {
-                    $r = mysqli_query(
-                        $koneksi,
-                        "SELECT username FROM users WHERE id = $uid LIMIT 1"
-                    );
+            <?php
+            $no = 1;
+            while ($row = mysqli_fetch_assoc($res)) {
+                // Ambil uploader
+                $uploader = '';
+                if (!empty($row['user_id'])) {
+                    $uid = (int) $row['user_id'];
+                    $r = mysqli_query($koneksi, "SELECT username FROM users WHERE id = $uid LIMIT 1");
                     if ($r && $ru = mysqli_fetch_assoc($r)) {
                         $uploader = $ru['username'];
-                        $uploaderCache[$uid] = $uploader;
                     }
                 }
+
+                echo '<tr>';
+                echo '<td>' . $no++ . '</td>';
+                echo '<td>' . htmlspecialchars($row['judul'] ?? '') . '</td>';
+                echo '<td>' . htmlspecialchars($row['nama_file'] ?? '') . '</td>';
+                echo '<td>' . htmlspecialchars($uploader) . '</td>';
+                echo '<td>' . htmlspecialchars($row['tanggal_upload'] ?? '') . '</td>';
+                echo '</tr>';
             }
+            ?>
+        </tbody>
+    </table>
 
-            $html .= '<tr>';
-            $html .= '<td>' . $no++ . '</td>';
-            $html .= '<td>' . htmlspecialchars($row['judul'] ?? '') . '</td>';
-            $html .= '<td>' . htmlspecialchars($row['nama_file'] ?? '') . '</td>';
-            $html .= '<td>' . htmlspecialchars($uploader) . '</td>';
-            $html .= '<td>' . htmlspecialchars($row['tanggal_upload'] ?? '') . '</td>';
-            $html .= '</tr>';
-        }
-    }
-
-    $html .= '</tbody></table>';
-
-    $dompdf = new Dompdf();
-    $dompdf->loadHtml($html);
-    $dompdf->setPaper('A4', 'landscape');
-    $dompdf->render();
-
-    $filename = 'laporan_dokumen_' . date('Ymd_His') . '.pdf';
-    $dompdf->stream($filename, ['Attachment' => 1]);
-    exit;
-
-} else {
-
-    header('Content-Type: text/html; charset=utf-8');
-    echo '<h1>Export PDF</h1>';
-    echo '<p>Dompdf tidak ditemukan.</p>';
-    echo '<p>Jalankan perintah berikut di folder project:</p>';
-    echo '<pre>composer require dompdf/dompdf</pre>';
-    echo '<p>Pastikan folder <code>vendor</code> ada di root project.</p>';
-    echo '<p><a href="data_dokumen.php">Kembali</a></p>';
-    exit;
-}
+</body>
+</html>

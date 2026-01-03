@@ -2,40 +2,33 @@
 session_start();
 require_once __DIR__ . '/auth/koneksi.php';
 
-if (!isset($_SESSION['id'])) {
-    header('Location: auth/login.php');
-    exit;
+/* Cek apakah ID ada dan valid */
+$id = isset($_GET['id']) ? (int) $_GET['id'] : 0;
+
+if ($id === 0) {
+    exit('ID tidak valid');
 }
 
-$id     = isset($_GET['id']) ? (int) $_GET['id'] : 0;
-$userId = isset($_SESSION['id']) ? (int) $_SESSION['id'] : 0;
-$role   = $_SESSION['role'] ?? '';
+/* Ambil data dokumen berdasarkan ID */
+$query = "SELECT * FROM dokumen WHERE id = $id";
+$result = mysqli_query($koneksi, $query);
+$dokumen = mysqli_fetch_assoc($result);
 
-$q   = mysqli_query($koneksi, "SELECT * FROM dokumen WHERE id = $id");
-$dok = mysqli_fetch_assoc($q);
-
-if (!$dok) {
+if (!$dokumen) {
     exit('Dokumen tidak ditemukan');
 }
 
-if ($role !== 'admin' && $dok['user_id'] != $userId) {
-    exit('Akses ditolak');
+/* Hapus file fisik */
+$filePath = __DIR__ . '/uploads/' . basename($dokumen['nama_file']);
+if (file_exists($filePath)) {
+    unlink($filePath);
 }
 
-// hapus file fisik (validasi nama file)
-if (!empty($dok['nama_file'])) {
-    $safeName = basename($dok['nama_file']);
-    $file     = __DIR__ . '/uploads/' . $safeName;
+/* Hapus data dokumen dari database */
+$queryDelete = "DELETE FROM dokumen WHERE id = $id";
+mysqli_query($koneksi, $queryDelete);
 
-    if (file_exists($file)) {
-        unlink($file);
-    }
-}
-
-mysqli_query($koneksi, "DELETE FROM dokumen WHERE id = $id");
-
-header(
-    'Location: ' .
-    ($role === 'admin' ? 'data_dokumen.php' : 'user_dashboard.php')
-);
+/* Redirect setelah penghapusan */
+header('Location: admin/data_dokumen.php'); // Sesuaikan dengan halaman setelah penghapusan
 exit;
+?>

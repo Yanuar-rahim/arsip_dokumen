@@ -48,8 +48,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $judul     = mysqli_real_escape_string($koneksi, $original);
                 $tanggal   = date('Y-m-d');
 
-                $sql = "INSERT INTO dokumen (nama_file, judul, user_id, tanggal_upload)
-                        VALUES ('$nama_file','$judul',$userId,'$tanggal')";
+                $sql = "INSERT INTO dokumen (nama_file, judul, user_id, tanggal_upload, role)
+                        VALUES ('$nama_file','$judul',$userId,'$tanggal', 'admin')";
 
                 if (!mysqli_query($koneksi, $sql)) {
                     unlink($target); // Hapus file jika gagal simpan ke DB
@@ -96,22 +96,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <div style="color:red"><?php echo htmlspecialchars($error); ?></div>
   <?php endif; ?>
 
-  <form method="post" enctype="multipart/form-data">
-    <label>Pilih File
+  <form method="post" enctype="multipart/form-data" style="display: flex; flex-direction: column; gap: 20px;">
+    <label>Pilih File : <br>
       <input type="file" name="file[]" multiple required>
     </label>
-    <button type="submit">Upload</button>
+    <div>
+      <button type="submit">Upload</button>
+    </div>
   </form>
 
   <hr>
 
   <h2>Export Laporan</h2>
-  <form method="get">
+  <form method="get" style="display: flex; flex-direction: column; gap: 20px;">
     <input type="text" name="q" placeholder="kata kunci">
     <input type="date" name="from">
     <input type="date" name="to">
-    <button formaction="laporan_excel.php">Excel</button>
-    <button formaction="laporan_pdf.php">PDF</button>
+    <div>
+      <button formaction="../laporan_excel.php">Excel</button>
+      <button formaction="../laporan_pdf.php">PDF</button>
+    </div>
   </form>
 </main>
 

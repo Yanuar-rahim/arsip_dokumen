@@ -105,7 +105,7 @@ $latest = mysqli_query($koneksi, "
             <?php while ($row = mysqli_fetch_assoc($latest)): ?>
                 <tr>
                     <td><?= $row['id'] ?></td>
-                    <td><?= htmlspecialchars($row['judul'] ?? '-') ?></td>
+                    <td><?= substr($row['judul'], 0, 20); ?>...</td>
                     <td><?= htmlspecialchars($row['username'] ?? '-') ?></td>
                     <td><?= htmlspecialchars($row['tanggal_upload']) ?></td>
                     <td>
